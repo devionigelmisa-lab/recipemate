@@ -65,21 +65,19 @@ export default function Dashboard() {
 
   // Mengambil kategori dari database
   const {
-    data: categoriesResponse,
-    isLoading: categoriesLoading,
-  } = useQuery({
-    queryKey: ["categories"],
-    queryFn: async () => {
-      const response = await apiClient.get("/categories");
-      return response.data;
-    },
-  });
+  data: categoriesResponse = [],
+  isLoading: categoriesLoading,
+} = useQuery({
+  queryKey: ["categories"],
+  queryFn: async () => {
+    const response = await apiClient.get("/categories");
+    return response.data.data;
+  },
+});
 
-  const categoryList = Array.isArray(categoriesResponse?.data)
-    ? categoriesResponse.data
-    : Array.isArray(categoriesResponse?.data?.data)
-      ? categoriesResponse.data.data
-      : [];
+  const categoryList = Array.isArray(categoriesResponse)
+  ? categoriesResponse
+  : [];
 
   // Menentukan kategori berdasarkan URL
   const activeCategory = slug
