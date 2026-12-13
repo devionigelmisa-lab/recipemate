@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Recipe;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -34,7 +35,7 @@ class RecipeController extends Controller
             'instructions' => 'required|string',
             'cooking_time' => 'nullable|integer|min:1',
             'servings' => 'nullable|integer|min:1',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,jpe|max:4096',
             'ingredient_items' => 'nullable|json',
         ]);
 
@@ -65,8 +66,7 @@ class RecipeController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $validated['image'] = $request->file('image')
-                ->store('recipes', 'public');
+            $validated['image'] = $this->saveRecipeImage($request->file('image'));
         }
 
         unset($validated['ingredient_items']);
@@ -125,7 +125,7 @@ class RecipeController extends Controller
             'instructions' => 'sometimes|required|string',
             'cooking_time' => 'nullable|integer|min:1',
             'servings' => 'nullable|integer|min:1',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,jpe|max:4096',
         ]);
 
         if (isset($validated['title']) && empty($recipe->slug)) {
@@ -133,15 +133,8 @@ class RecipeController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            if (
-                $recipe->image &&
-                Storage::disk('public')->exists($recipe->image)
-            ) {
-                Storage::disk('public')->delete($recipe->image);
-            }
-
-            $validated['image'] = $request->file('image')
-                ->store('recipes', 'public');
+            $this->deleteRecipeImage($recipe->image);
+            $validated['image'] = $this->saveRecipeImage($request->file('image'));
         }
 
         $recipe->update($validated);
@@ -157,19 +150,52 @@ class RecipeController extends Controller
     {
         $recipe = $this->findRecipeBySlugOrFallback((string) $slug, false);
 
-        if (
-            $recipe->image &&
-            Storage::disk('public')->exists($recipe->image)
-        ) {
-            Storage::disk('public')->delete($recipe->image);
-        }
-
+        $this->deleteRecipeImage($recipe->image);
         $recipe->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Resep berhasil dihapus',
         ]);
+    }
+
+    /**
+     * Menyimpan file gambar langsung ke public/images agar langsung diakses tanpa symlink storage.
+     */
+    private function saveRecipeImage($file): string
+    {
+        $destinationDir = public_path('images');
+
+        if (!File::isDirectory($destinationDir)) {
+            File::makeDirectory($destinationDir, 0755, true);
+        }
+
+        $extension = $file->getClientOriginalExtension() ?: 'jpg';
+        $filename = Str::random(24) . '.' . strtolower($extension);
+        $file->move($destinationDir, $filename);
+
+        return 'images/' . $filename;
+    }
+
+    /**
+     * Menghapus file gambar lama dari public/images maupun storage public jika ada.
+     */
+    private function deleteRecipeImage(?string $imagePath): void
+    {
+        if (!$imagePath || str_starts_with($imagePath, 'http')) {
+            return;
+        }
+
+        $cleanPath = ltrim($imagePath, '/');
+        $publicFile = public_path($cleanPath);
+
+        if (File::exists($publicFile)) {
+            File::delete($publicFile);
+        }
+
+        if (Storage::disk('public')->exists($cleanPath)) {
+            Storage::disk('public')->delete($cleanPath);
+        }
     }
 
     /**
