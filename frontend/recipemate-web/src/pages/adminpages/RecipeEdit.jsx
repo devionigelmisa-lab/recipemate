@@ -112,13 +112,27 @@ export default function RecipeEdit() {
   };
 
   const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
+  const file = e.target.files?.[0];
 
-    if (file) {
-      setImageFile(file);
-      setPreviewUrl(URL.createObjectURL(file));
-    }
-  };
+  if (!file) return;
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    toast.error("Format gambar harus JPG, JPEG, PNG, atau WEBP.");
+    e.target.value = "";
+    return;
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error("Ukuran gambar maksimal 2 MB.");
+    e.target.value = "";
+    return;
+  }
+
+  setImageFile(file);
+  setPreviewUrl(URL.createObjectURL(file));
+};
 
   const hasEditorText = (html) => {
     const plainText = html
@@ -207,7 +221,7 @@ export default function RecipeEdit() {
 
           <input
             type="file"
-            accept="image/*"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onChange={handleImageChange}
             className="w-full border border-[#EAE2D6] rounded-xl p-2.5 text-sm bg-[#FDFBF7]"
           />
